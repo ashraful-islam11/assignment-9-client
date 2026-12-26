@@ -5,6 +5,11 @@ PizzaHub is a full-stack pizza ordering and delivery platform with two independe
 - **`pizza-hub-client/`** (this repo) — Next.js App Router frontend with a warm red/orange/cream theme, dark/light mode, Framer Motion animations, Recharts dashboards, and Sonner toasts.
 - **`pizza-server/`** — Express + official MongoDB driver API (no Mongoose), JWT auth, Stripe vendor subscriptions, and Vercel serverless support.
 
+## Live Links
+
+- **Client (Live Site):** [https://pizza-hub-client-topaz.vercel.app](https://pizza-hub-client-topaz.vercel.app)
+- **Server (Live API):** [https://pizza-server-five.vercel.app](https://pizza-server-five.vercel.app)
+
 ## Features
 
 ### Public
@@ -73,67 +78,3 @@ See `.env.example` for placeholders. The backend needs `MONGO_URI`, `JWT_SECRET`
 ```bash
 npm install
 npm run dev
-```
-
-Open [http://localhost:3000](http://localhost:3000). Make sure `pizza-server` is running on port `5000`.
-
-```bash
-npm run build   # production build
-npm run start   # start production server
-npm run lint    # eslint
-```
-
-## Menu Search & Sort Query Params
-
-Frontend `/menu` uses these backend query params on `GET /api/menu`:
-
-- `search` — case-insensitive match on item name, description, or location
-- `category` — one of the 6 exact categories:
-  - `Classic Pizzas`
-  - `Vegetarian Pizzas`
-  - `Meat Lovers`
-  - `Specialty / Gourmet Pizzas`
-  - `Sides & Appetizers`
-  - `Beverages & Desserts`
-- `location` — case-insensitive location match
-- `sort` — `price_asc` or `price_desc`
-
-Only `approved` items are returned; Premium vendors are prioritized in results.
-
-## JWT Middleware Flow
-
-1. Auth endpoints (`/api/auth/login`, `/register`, `/google`) return a JWT and also set an httpOnly cookie.
-2. The client stores the token for `Authorization: Bearer <token>` requests (see `src/lib/api.js`) and sends cookies with `credentials: "include"`.
-3. On reload, `AuthContext` calls `GET /api/auth/me`; the backend's `verifyJWT` accepts the Bearer token or cookie, verifies it with `JWT_SECRET`, loads the user fresh from MongoDB (excluding password), and returns the session user. Redirects wait for this loading state to finish.
-4. Backend `requireRole(...roles)` enforces vendor/customer/admin boundaries server-side; client-side guards are UX only.
-5. Logout calls `/api/auth/logout`, clears the cookie, and removes the stored token.
-
-## Uploads
-
-`POST /api/upload-imgbb` accepts multipart form data with a `file` field, converts it to base64, uploads to ImgBB using the server-only `IMGBB_API_KEY`, and returns `{ url, displayUrl }`. Used by vendor menu item forms and profile settings.
-
-## Deployment (Vercel)
-
-### Frontend (Vercel)
-
-1. Import `pizza-hub-client` as a Vercel project (framework preset: Next.js).
-2. Add environment variables:
-   - `NEXT_PUBLIC_API_URL=https://<your-pizza-server>.vercel.app`
-   - `NEXT_PUBLIC_APP_URL=https://<your-frontend-domain>.vercel.app`
-   - `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=...`
-   - `IMGBB_API_KEY=...`
-   - optionally `NEXT_PUBLIC_GOOGLE_CLIENT_ID=...`
-3. Deploy. Never commit `.env.local` or `.env`.
-
-### Backend (Vercel)
-
-1. Import `pizza-server` as a separate Vercel project; `vercel.json` routes all requests to `api/index.js` (serverless Express export).
-2. Add backend env vars and set `CLIENT_URL` to the deployed frontend URL.
-3. Configure the Stripe webhook endpoint at `https://<api-domain>/api/webhooks/stripe` for `checkout.session.completed` and set the real `STRIPE_WEBHOOK_SECRET`.
-4. Seed an admin on the production database with `npm run seed-admin` (env `ADMIN_EMAIL` / `ADMIN_PASSWORD`). Admin accounts cannot be created through public signup.
-5. For Google sign-in, set `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` on the backend and `NEXT_PUBLIC_GOOGLE_CLIENT_ID` on the frontend, with the deployed frontend origin added as an authorized JavaScript origin.
-
-## Notes
-
-- `pizza-hub-client/AGENTS.md` contains auto-generated Next.js agent blocks; keep them when `next dev`/`next build` updates them.
-- No test or typecheck scripts exist; verification is `npm run build` and `npm run lint`.
