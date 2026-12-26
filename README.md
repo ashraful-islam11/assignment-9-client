@@ -1,36 +1,139 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# PizzaHub — Pizza Ordering & Delivery Platform
+
+PizzaHub is a full-stack pizza ordering and delivery platform with two independent repositories:
+
+- **`pizza-hub-client/`** (this repo) — Next.js App Router frontend with a warm red/orange/cream theme, dark/light mode, Framer Motion animations, Recharts dashboards, and Sonner toasts.
+- **`pizza-server/`** — Express + official MongoDB driver API (no Mongoose), JWT auth, Stripe vendor subscriptions, and Vercel serverless support.
+
+## Features
+
+### Public
+- Animated landing page with hero banner, CTA **Explore Pizza Menu**, featured menu items from the database, all 6 pizza categories, "Why Choose PizzaHub?", and "How PizzaHub Works".
+- Browse Menu with live search by name/description/location, category filter, location filter, and price sorting (ascending/descending), loading skeletons, and empty states.
+- Premium vendor badge/priority on featured menu items.
+- Menu detail page with image gallery, vendor info, and an order form (Delivery Date, Delivery Address, Additional Message). Orders do **not** use Stripe payment.
+- Responsive navbar with role-aware links, profile dropdown, X (not Twitter bird) social icon, dark/light toggle, and footer.
+- Clean 404 page, loading states, and error boundary.
+
+### Auth
+- Email/password sign up with role selector offering only **Vendor** and **Pizza Lover (Customer)** — admin is never selectable.
+- Password validation (6+ chars, 1 uppercase, 1 lowercase) with clear toast messages.
+- Sign in, Google sign-in button (Google Identity Services when configured), logout, and reload-safe session restore via `/api/auth/me`.
+- Profile Settings with ImgBB avatar upload.
+
+### Customer Dashboard (`/dashboard/customer`)
+- Overview stats + Recharts charts.
+- My Orders with status timeline (Placed → Pending → Accepted / Rejected / Cancelled) and Cancel pending button.
+- Profile Settings.
+
+### Vendor Dashboard (`/dashboard/vendor`)
+- Overview stats + charts.
+- My Menu Items CRUD with approval status badges and Free plan (3 active items) awareness.
+- Add/Edit Menu Item with ImgBB file upload through the server route `/api/upload-imgbb`.
+- Customer Orders with Accept/Reject for pending orders.
+- Subscription comparison table (Free vs Premium) with **Upgrade to Premium** Stripe Checkout.
+- Profile Settings.
+
+### Admin Dashboard (`/dashboard/admin`)
+- Overview stats + Recharts charts (orders by month, revenue, status breakdown).
+- Manage Users (search/filter by role, read-only).
+- Manage Menu Items (search/filter, approve/reject/inactive/delete).
+- Transactions (read-only).
+
+### Role Protection
+- Vendor visiting `/menu/[id]` for another vendor's item (via URL or list) is blocked with the toast: `Vendors cannot view details or order another vendor's pizza.` and sent back to `/menu`.
+- Logged-out users clicking **View Details** are redirected to `/sign-in`.
+- Dashboard layout waits for auth restoration before guarding routes and strictly redirects cross-role URLs to the user's own dashboard.
+- Vendors and admins cannot place customer orders.
+
+## Tech Stack
+
+- **Framework:** Next.js 16.5.3 (App Router, Turbopack, React Compiler, Cache Components), React 19.3.1, pure JavaScript (`.js`/`.jsx`)
+- **Styling:** Tailwind CSS v4 via `@tailwindcss/turbopack`
+- **UI/UX:** ShadCN-style components, Framer Motion, `lucide-react`, `sonner` (no browser `alert()`)
+- **Charts:** Recharts
+- **Uploads:** Next.js route handler `/api/upload-imgbb` → ImgBB API
+
+## Environment Variables
+
+Create `.env.local` (never commit it):
+
+| Variable | Description |
+| --- | --- |
+| `NEXT_PUBLIC_API_URL` | Backend API URL (local: `http://localhost:5000`) |
+| `NEXT_PUBLIC_APP_URL` | Frontend URL (local: `http://localhost:3000`) |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe publishable key |
+| `IMGBB_API_KEY` | ImgBB API key used server-side by `/api/upload-imgbb` |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Optional — enables the Google Sign-In button |
+
+See `.env.example` for placeholders. The backend needs `MONGO_URI`, `JWT_SECRET`, `CLIENT_URL`, `STRIPE_SECRET_KEY`, `STRIPE_PREMIUM_PRICE_ID`, `STRIPE_WEBHOOK_SECRET`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET` (documented in `pizza-server/README.md`).
 
 ## Getting Started
 
-First, run the development server:
-
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000). Make sure `pizza-server` is running on port `5000`.
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+```bash
+npm run build   # production build
+npm run start   # start production server
+npm run lint    # eslint
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Menu Search & Sort Query Params
 
-## Learn More
+Frontend `/menu` uses these backend query params on `GET /api/menu`:
 
-To learn more about Next.js, take a look at the following resources:
+- `search` — case-insensitive match on item name, description, or location
+- `category` — one of the 6 exact categories:
+  - `Classic Pizzas`
+  - `Vegetarian Pizzas`
+  - `Meat Lovers`
+  - `Specialty / Gourmet Pizzas`
+  - `Sides & Appetizers`
+  - `Beverages & Desserts`
+- `location` — case-insensitive location match
+- `sort` — `price_asc` or `price_desc`
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Only `approved` items are returned; Premium vendors are prioritized in results.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## JWT Middleware Flow
 
-## Deploy on Vercel
+1. Auth endpoints (`/api/auth/login`, `/register`, `/google`) return a JWT and also set an httpOnly cookie.
+2. The client stores the token for `Authorization: Bearer <token>` requests (see `src/lib/api.js`) and sends cookies with `credentials: "include"`.
+3. On reload, `AuthContext` calls `GET /api/auth/me`; the backend's `verifyJWT` accepts the Bearer token or cookie, verifies it with `JWT_SECRET`, loads the user fresh from MongoDB (excluding password), and returns the session user. Redirects wait for this loading state to finish.
+4. Backend `requireRole(...roles)` enforces vendor/customer/admin boundaries server-side; client-side guards are UX only.
+5. Logout calls `/api/auth/logout`, clears the cookie, and removes the stored token.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Uploads
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+`POST /api/upload-imgbb` accepts multipart form data with a `file` field, converts it to base64, uploads to ImgBB using the server-only `IMGBB_API_KEY`, and returns `{ url, displayUrl }`. Used by vendor menu item forms and profile settings.
+
+## Deployment (Vercel)
+
+### Frontend (Vercel)
+
+1. Import `pizza-hub-client` as a Vercel project (framework preset: Next.js).
+2. Add environment variables:
+   - `NEXT_PUBLIC_API_URL=https://<your-pizza-server>.vercel.app`
+   - `NEXT_PUBLIC_APP_URL=https://<your-frontend-domain>.vercel.app`
+   - `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=...`
+   - `IMGBB_API_KEY=...`
+   - optionally `NEXT_PUBLIC_GOOGLE_CLIENT_ID=...`
+3. Deploy. Never commit `.env.local` or `.env`.
+
+### Backend (Vercel)
+
+1. Import `pizza-server` as a separate Vercel project; `vercel.json` routes all requests to `api/index.js` (serverless Express export).
+2. Add backend env vars and set `CLIENT_URL` to the deployed frontend URL.
+3. Configure the Stripe webhook endpoint at `https://<api-domain>/api/webhooks/stripe` for `checkout.session.completed` and set the real `STRIPE_WEBHOOK_SECRET`.
+4. Seed an admin on the production database with `npm run seed-admin` (env `ADMIN_EMAIL` / `ADMIN_PASSWORD`). Admin accounts cannot be created through public signup.
+5. For Google sign-in, set `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` on the backend and `NEXT_PUBLIC_GOOGLE_CLIENT_ID` on the frontend, with the deployed frontend origin added as an authorized JavaScript origin.
+
+## Notes
+
+- `pizza-hub-client/AGENTS.md` contains auto-generated Next.js agent blocks; keep them when `next dev`/`next build` updates them.
+- No test or typecheck scripts exist; verification is `npm run build` and `npm run lint`.
